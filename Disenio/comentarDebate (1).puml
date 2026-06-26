@@ -1,0 +1,22 @@
+
+@startuml
+actor Ciudadano
+participant Frontend
+participant API
+participant Service
+participant Repository
+database DB
+
+Ciudadano -> Frontend : Escribe comentario
+Frontend -> API : POST /debates/{id}/comentarios
+
+API -> Service : agregarComentario(dto)
+Service -> Repository : save(comentario)
+Repository -> DB : INSERT
+
+DB --> Repository
+Repository --> Service
+Service --> API
+API --> Frontend : 201 Created
+
+@enduml

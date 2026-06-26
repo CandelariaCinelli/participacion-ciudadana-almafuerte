@@ -1,0 +1,22 @@
+@startuml
+actor Ciudadano
+participant "Frontend"
+participant "API REST"
+participant "Service"
+participant "Repository"
+database "DB"
+
+Ciudadano -> Frontend : Completa formulario
+Frontend -> "API REST" : POST /propuestas (DTO)
+
+"API REST" -> Service : crearPropuesta(dto)
+Service -> Repository : save(propuesta)
+Repository -> DB : INSERT
+
+DB --> Repository : OK
+Repository --> Service : propuesta guardada
+Service --> "API REST" : PropuestaDTO
+"API REST" --> Frontend : 201 Created
+Frontend --> Ciudadano : Confirmación
+
+@enduml

@@ -1,0 +1,82 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+class Usuario {
+    - id
+    - nombre
+    - email
+    - password
+}
+
+class Administrador {
+}
+
+class Ciudadano {
+}
+
+class Auditor {
+}
+
+class Reporte {
+    - id
+    - tipoContenido // propuestas o debates
+    - formatoDescarga // pdf o excel
+    - fechaGeneracion
+}
+
+class Proyecto {
+    - id
+    - titulo
+    - descripción
+    - fechaCreacion
+}
+
+class Propuesta {
+    - id
+    - titulo
+    - descripcion
+    - fechaCreacion
+    - nombreUsuario
+}
+
+class Debate {
+    - id
+    - titulo
+    - descripcion
+    - fechaCreacion
+    - nombreUsuario
+}
+
+class Voto {
+    - id
+    - tipo // positivo o negativo
+}
+
+class Comentario {
+    - id
+    - contenido
+    - fecha
+    - nombreUsuario
+}
+
+' Relaciones de Herencia
+Usuario <|-- Administrador
+Usuario <|-- Ciudadano
+Usuario <|-- Auditor
+
+' Relaciones de Asociación
+Auditor "1" --> "0..*" Reporte : genera
+
+Administrador "1" --> "0..*" Proyecto : gestiona
+Administrador "1" --> "0..*" Propuesta : crea
+
+Ciudadano "1" --> "0..*" Propuesta
+Ciudadano "1" --> "0..*" Debate
+Ciudadano "1" --> "0..*" Voto
+Ciudadano "1" --> "0..*" Comentario
+
+Propuesta "1" --> "0..*" Voto
+Debate "1" --> "0..*" Voto
+Debate "1" --> "0..*" Comentario
+
+@enduml

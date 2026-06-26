@@ -1,0 +1,26 @@
+@startuml
+start
+
+:Ciudadano inicia sesión;
+:Selecciona accion;
+
+if (accion) then (Crear propuesta)
+  :Carga datos;
+  :Guardar propuesta;
+
+elseif (Crear debate)
+  :Carga datos;
+  :Guardar debate;
+
+elseif (Comentar debate)
+  :Escribe comentario;
+  :Guardar comentario;
+
+elseif (Votar)
+  :Selecciona propuesta/debate;
+  :Registrar voto;
+
+endif
+
+stop
+@enduml

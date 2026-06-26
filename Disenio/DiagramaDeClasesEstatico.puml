@@ -1,0 +1,60 @@
+@startuml
+
+class Usuario {
+  -id
+  -nombre
+  -email
+  -password
+}
+
+class Ciudadano {
+}
+
+class Administrador {
+}
+
+class Auditor {
+}
+
+class Propuesta {
+  -id
+  -titulo
+  -descripcion
+  -fechaCreacion
+}
+
+class Debate {
+  -id
+  -titulo
+  -descripcion
+  -fechaCreacion
+}
+
+class Comentario {
+  -id
+  -contenido
+  -fecha
+}
+
+class Voto {
+  -id
+  -tipo  // positivo o negativo
+}
+
+Usuario <|-- Ciudadano
+Usuario <|-- Administrador
+Usuario <|-- Auditor
+
+Ciudadano "1" --> "0..*" Propuesta
+Ciudadano "1" --> "0..*" Debate
+Ciudadano "1" --> "0..*" Comentario
+Ciudadano "1" --> "0..*" Voto
+
+Administrador "1" --> "0..*" Propuesta : crea
+
+Debate "1" --> "0..*" Comentario
+Debate "1" --> "0..*" Voto
+
+Propuesta "1" --> "0..*" Voto
+
+@enduml

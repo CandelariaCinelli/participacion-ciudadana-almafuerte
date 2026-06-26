@@ -1,0 +1,26 @@
+@startuml
+skinparam style strictuml
+
+actor Ciudadano
+participant "Interfaz Usuario" as IU
+participant ControladorVotos as CV
+participant SistemaSeguridad as SS
+participant Propuesta as P
+database "Base de Datos" as BD
+
+Ciudadano -> IU : Seleccionar "Votar"
+IU -> SS : Validar Sesión y DNI
+SS --> IU : Usuario Validado
+
+IU -> CV : registrarVoto(usuarioId, propuestaId)
+activate CV
+    CV -> BD : Verificar existencia de voto previo
+    BD --> CV : No existe voto
+    CV -> P : incrementarContador()
+    CV -> BD : Guardar nuevo Voto
+    CV --> IU : Confirmación de voto exitoso
+deactivate CV
+
+IU --> Ciudadano : Mostrar "Voto Registrado"
+
+@enduml
