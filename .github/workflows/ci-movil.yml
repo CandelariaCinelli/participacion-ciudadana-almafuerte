@@ -2,6 +2,7 @@ name: CI aplicación móvil (JavaScript)
 
 # Verifica TypeScript, lint, pruebas y exportación JavaScript. No compila nativamente ni publica APK/IPA.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["AppMovil/**", ".github/workflows/ci-movil.yml"]
