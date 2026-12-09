@@ -1,6 +1,9 @@
 name: CI portales web
 
 on:
+
+  workflow_dispatch:
+
   push:
     branches: [main]
     paths: ["Frontend/**", ".github/workflows/ci-frontend.yml"]
