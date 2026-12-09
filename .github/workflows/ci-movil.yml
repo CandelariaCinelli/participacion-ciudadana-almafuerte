@@ -1,0 +1,40 @@
+name: CI aplicación móvil (JavaScript)
+
+# Verifica TypeScript, lint, pruebas y exportación JavaScript. No compila nativamente ni publica APK/IPA.
+on:
+  push:
+    branches: [main]
+    paths: ["AppMovil/**", ".github/workflows/ci-movil.yml"]
+  pull_request:
+    paths: ["AppMovil/**", ".github/workflows/ci-movil.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  movil:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "1"
+    defaults:
+      run:
+        working-directory: AppMovil
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: AppMovil/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Pruebas de servicios
+        run: npm test
+      - name: Exportación JavaScript (web)
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:8080
+        run: npx expo export --platform web --output-dir "$RUNNER_TEMP/expo-web"

@@ -1,1 +1,115 @@
-".hg/" 
+# AlmaVota - .gitignore raíz (copia AlmaVota-Portfolio)
+# Módulos cubiertos: AppMovil (Expo), Backend (Maven/Spring Boot), Frontend/FrontAdmin,
+# Frontend/FrontAuditor, Frontend/FrontCiud (Vite), e2e y raíz (Playwright, Newman), qa, docs.
+# Regla: se versionan wrappers, lockfiles, migraciones SQL, configuraciones reproducibles y plantillas *.example / *.template.*
+
+# --- Metadatos de Mercurial (origen) ---
+.hg/
+.hgignore
+.hgtags
+.hgsub
+.hgsubstate
+
+# --- Credenciales, entornos y secretos ---
+.env
+.env.*
+!.env.example
+!.env.example
+!.env.*.example
+*.local
+*.local.json
+*.postman_environment.json
+!*.template.postman_environment.json
+qa/local.postman_environment.json
+secrets/
+*.secret
+*.secrets.*
+credentials*.json
+
+# --- Claves de firma y keystores ---
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.mobileprovision
+
+# --- Datos personales, uploads y dumps ---
+uploads/
+Backend/uploads/
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+*.mv.db
+*.trace.db
+*.sql.gz
+
+# --- Dependencias descargadas ---
+node_modules/
+.pnp*
+.yarn/cache/
+.npm/
+
+# --- Artefactos de build ---
+target/
+dist/
+dist-ssr/
+build/
+coverage/
+.vite/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+.gradle/
+AppMovil/android/.gradle/
+AppMovil/android/app/build/
+AppMovil/android/build/
+AppMovil/ios/Pods/
+.expo/
+.expo-shared/
+web-build/
+
+# --- Evidencias y reportes generados por QA ---
+qa/evidence/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+.playwright/
+surefire-reports/
+jacoco*/
+Evidencias*.zip
+*evidencias*.zip
+
+# --- Caches de Python ---
+__pycache__/
+*.pyc
+
+# --- Configuraciones de IDE y sistema operativo ---
+.idea/
+.vscode/
+*.iml
+*.swp
+*.sw?
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs y temporales ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+~$*.xlsx
+
+# Videos demostrativos: se publican como GitHub Release, no en el historial
+docs/media/video/*.mp4
+docs/media/video/*.mov

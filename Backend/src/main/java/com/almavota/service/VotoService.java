@@ -3,112 +3,194 @@ package com.almavota.service;
 import com.almavota.dto.VotoResponseDTO;
 import com.almavota.entity.Ciudadano;
 import com.almavota.entity.Debate;
+import com.almavota.entity.Participacion;
+import com.almavota.entity.ParticipacionDebate;
 import com.almavota.entity.Propuesta;
-import com.almavota.entity.Voto;
+import com.almavota.entity.VotoDebate;
+import com.almavota.entity.VotoPropuesta;
+import com.almavota.enums.EstadoVerificacion;
+import com.almavota.enums.TipoEstado;
 import com.almavota.enums.TipoVoto;
 import com.almavota.repository.CiudadanoRepository;
 import com.almavota.repository.DebateRepository;
+import com.almavota.repository.ParticipacionDebateRepository;
+import com.almavota.repository.ParticipacionRepository;
 import com.almavota.repository.PropuestaRepository;
-import com.almavota.repository.VotoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.almavota.repository.VotoDebateRepository;
+import com.almavota.repository.VotoPropuestaRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
+import java.sql.SQLException;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class VotoService {
-    @Autowired
-    private VotoRepository votoRepo;
+    private static final String INDICE_PARTICIPACION_PROPUESTA = "uq_participacion_ciudadano_propuesta";
+    private static final String INDICE_PARTICIPACION_DEBATE = "uq_participacion_ciudadano_debate";
 
-    @Autowired
-    private CiudadanoRepository ciudadanoRepository;
+    private final VotoDebateRepository votoDebateRepository;
+    private final ParticipacionDebateRepository participacionDebateRepository;
+    private final VotoPropuestaRepository votoPropuestaRepository;
+    private final ParticipacionRepository participacionRepository;
+    private final CiudadanoRepository ciudadanoRepository;
+    private final PropuestaRepository propuestaRepository;
+    private final DebateRepository debateRepository;
 
-    @Autowired
-    private PropuestaRepository propuestaRepository;
+    public VotoService(
+            VotoDebateRepository votoDebateRepository,
+            ParticipacionDebateRepository participacionDebateRepository,
+            VotoPropuestaRepository votoPropuestaRepository,
+            ParticipacionRepository participacionRepository,
+            CiudadanoRepository ciudadanoRepository,
+            PropuestaRepository propuestaRepository,
+            DebateRepository debateRepository
+    ) {
+        this.votoDebateRepository = votoDebateRepository;
+        this.participacionDebateRepository = participacionDebateRepository;
+        this.votoPropuestaRepository = votoPropuestaRepository;
+        this.participacionRepository = participacionRepository;
+        this.ciudadanoRepository = ciudadanoRepository;
+        this.propuestaRepository = propuestaRepository;
+        this.debateRepository = debateRepository;
+    }
 
-    @Autowired
-    private DebateRepository debateRepository;
+    @Transactional
+    public VotoResponseDTO votarPropuestaPorCorreo(String emailCiudadano,
+                                                   Long idPropuesta,
+                                                   TipoVoto votoEmitido) {
+        return votarPropuesta(idCiudadanoPorCorreo(emailCiudadano), idPropuesta, votoEmitido);
+    }
 
+    @Transactional
+    public VotoResponseDTO votarDebatePorCorreo(String emailCiudadano,
+                                                Long idDebate,
+                                                TipoVoto votoEmitido) {
+        return votarDebate(idCiudadanoPorCorreo(emailCiudadano), idDebate, votoEmitido);
+    }
+
+    private Long idCiudadanoPorCorreo(String emailCiudadano) {
+        return ciudadanoRepository.findByEmail(emailCiudadano)
+                .map(Ciudadano::getIdUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
+
+    @Transactional
     public VotoResponseDTO votarPropuesta(Long idCiudadano,
                                           Long idPropuesta,
                                           TipoVoto votoEmitido) {
-
+        validarOpcion(votoEmitido);
         Ciudadano ciudadano = ciudadanoRepository.findById(idCiudadano)
-                .orElseThrow(() -> new RuntimeException("Ciudadano no encontrado"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        Propuesta propuesta = propuestaRepository.findById(idPropuesta)
-                .orElseThrow(() -> new RuntimeException("Propuesta no encontrada"));
-
-        if (votoRepo.existsByCiudadanoAndPropuesta(ciudadano, propuesta)) {
-            throw new RuntimeException("Ya votó esta propuesta");
+        if (ciudadano.getEstadoVerificacion() != EstadoVerificacion.VERIFICADO) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CIUDADANO_NO_VERIFICADO");
         }
 
-        Voto voto = Voto.builder()
-                .ciudadano(ciudadano)
-                .propuesta(propuesta)
-                .voto(votoEmitido)
-                .fechaHoraVoto(LocalDateTime.now())
-                .build();
+        Propuesta propuesta = propuestaRepository.findByIdForUpdate(idPropuesta)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (propuesta.getEstado() != TipoEstado.EN_PROGRESO) {
+            throw new ResponseStatusException(HttpStatus.LOCKED);
+        }
 
-        votoRepo.save(voto);
+        if (participacionRepository.existsByCiudadano_IdUsuarioAndPropuesta_IdPropuesta(
+                idCiudadano, idPropuesta)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "VOTO_DUPLICADO");
+        }
 
-        return generarRespuesta(voto);
+        Participacion participacion = new Participacion();
+        participacion.setCiudadano(ciudadano);
+        participacion.setPropuesta(propuesta);
+        try {
+            participacionRepository.saveAndFlush(participacion);
+        } catch (DataIntegrityViolationException error) {
+            if (esViolacionUnicaEsperada(error, INDICE_PARTICIPACION_PROPUESTA)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "VOTO_DUPLICADO", error);
+            }
+            throw error;
+        }
+
+        VotoPropuesta voto = new VotoPropuesta();
+        voto.setPropuesta(propuesta);
+        voto.setVoto(votoEmitido);
+        votoPropuestaRepository.saveAndFlush(voto);
+
+        return respuestaDeVoto();
     }
 
+    @Transactional
     public VotoResponseDTO votarDebate(Long idCiudadano,
                                        Long idDebate,
                                        TipoVoto votoEmitido) {
+        validarOpcion(votoEmitido);
 
         Ciudadano ciudadano = ciudadanoRepository.findById(idCiudadano)
-                .orElseThrow(() -> new RuntimeException("Ciudadano no encontrado"));
-
-        Debate debate = debateRepository.findById(idDebate)
-                .orElseThrow(() -> new RuntimeException("Debate no encontrado"));
-
-        if (votoRepo.existsByCiudadanoAndDebate(ciudadano, debate)) {
-            throw new RuntimeException("Ya votó este debate");
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (ciudadano.getEstadoVerificacion() != EstadoVerificacion.VERIFICADO) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "CIUDADANO_NO_VERIFICADO");
         }
 
-        Voto voto = Voto.builder()
-                .ciudadano(ciudadano)
-                .debate(debate)
-                .voto(votoEmitido)
-                .fechaHoraVoto(LocalDateTime.now())
-                .build();
+        Debate debate = debateRepository.findByIdForUpdate(idDebate)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (debate.getEstado() != TipoEstado.EN_PROGRESO) {
+            throw new ResponseStatusException(HttpStatus.LOCKED);
+        }
 
-        votoRepo.save(voto);
+        if (participacionDebateRepository.existsByCiudadano_IdUsuarioAndDebate_IdDebate(
+                idCiudadano, idDebate)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "VOTO_DUPLICADO");
+        }
 
-        return generarRespuesta(voto);
+        ParticipacionDebate participacion = new ParticipacionDebate();
+        participacion.setCiudadano(ciudadano);
+        participacion.setDebate(debate);
+        try {
+            participacionDebateRepository.saveAndFlush(participacion);
+        } catch (DataIntegrityViolationException error) {
+            if (esViolacionUnicaEsperada(error, INDICE_PARTICIPACION_DEBATE)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "VOTO_DUPLICADO", error);
+            }
+            throw error;
+        }
+
+        VotoDebate voto = new VotoDebate();
+        voto.setDebate(debate);
+        voto.setVoto(votoEmitido);
+        votoDebateRepository.saveAndFlush(voto);
+
+        return respuestaDeVoto();
     }
 
-    private VotoResponseDTO generarRespuesta(Voto voto){
+    private boolean esViolacionUnicaEsperada(Throwable error, String indiceUnicoEsperado) {
+        Throwable causa = error;
+        while (causa != null && causa.getCause() != causa) {
+            if (causa instanceof ConstraintViolationException violacion) {
+                SQLException excepcionSql = violacion.getSQLException();
+                return excepcionSql != null
+                        && "23505".equals(excepcionSql.getSQLState())
+                        && indiceUnicoEsperado.equals(violacion.getConstraintName());
+            }
+            causa = causa.getCause();
+        }
+        return false;
+    }
 
-        String comprobante = UUID.randomUUID()
-                .toString()
-                .toUpperCase()
-                .substring(0,12);
-
+    private VotoResponseDTO respuestaDeVoto() {
         return VotoResponseDTO.builder()
-                .idVoto(voto.getId_voto())
-                .mensaje("Voto registrado con éxito")
-                .voto(voto.getVoto())
-                .fechaHoraVoto(voto.getFechaHoraVoto())
-                .comprobante(comprobante)
+                .mensaje("Tu participación fue registrada.")
                 .build();
     }
 
-
-    public List<Voto> traerVotos() {
-        return votoRepo.findAll();
-    }
-
-    public Voto traerVoto(Long id) {
-        return votoRepo.findById(id).orElse(null);
+    private void validarOpcion(TipoVoto voto) {
+        if (voto == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleccioná una opción válida.");
+        }
     }
 
     public void eliminarVoto(Long id) {
-        votoRepo.deleteById(id);
+        throw new ResponseStatusException(HttpStatus.METHOD_NOT_ALLOWED, "VOTOS_INMUTABLES");
     }
 }

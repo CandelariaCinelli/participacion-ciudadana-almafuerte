@@ -9,7 +9,6 @@ import lombok.Data;
 
 public class VotoRequestDTO {
     private TipoVoto voto;
-    private Long idUsuario;
     private Long idPropuesta;
     private Long idDebate;
 }

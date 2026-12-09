@@ -1,0 +1,38 @@
+name: CI portales web
+
+on:
+  push:
+    branches: [main]
+    paths: ["Frontend/**", ".github/workflows/ci-frontend.yml"]
+  pull_request:
+    paths: ["Frontend/**", ".github/workflows/ci-frontend.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  portal:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [FrontAdmin, FrontCiud, FrontAuditor]
+    defaults:
+      run:
+        working-directory: Frontend/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: Frontend/${{ matrix.app }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck y build (tsc -b + vite build)
+        run: npm run build
+      - name: Pruebas de componentes y servicios
+        run: npm test

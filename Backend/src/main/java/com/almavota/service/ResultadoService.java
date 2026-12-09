@@ -1,47 +1,64 @@
 package com.almavota.service;
 
-import com.almavota.dto.ResultadoAuditorDTO;
 import com.almavota.dto.ResultadoDTO;
 import com.almavota.dto.ResultadoVotacionDTO;
+import com.almavota.dto.ConsistenciaVotacionDTO;
 import com.almavota.entity.Debate;
 import com.almavota.entity.Propuesta;
 import com.almavota.enums.TipoContenido;
 import com.almavota.enums.TipoVoto;
 import com.almavota.repository.DebateRepository;
+import com.almavota.repository.ParticipacionDebateRepository;
+import com.almavota.repository.ParticipacionRepository;
 import com.almavota.repository.PropuestaRepository;
-import com.almavota.repository.VotoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.almavota.repository.VotoDebateRepository;
+import com.almavota.repository.VotoPropuestaRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
 public class ResultadoService {
-    @Autowired
-    private VotoRepository votoRepository;
+    private final VotoDebateRepository votoDebateRepository;
+    private final ParticipacionDebateRepository participacionDebateRepository;
+    private final VotoPropuestaRepository votoPropuestaRepository;
+    private final ParticipacionRepository participacionRepository;
+    private final PropuestaRepository propuestaRepository;
+    private final DebateRepository debateRepository;
 
-    @Autowired
-    private PropuestaRepository propuestaRepository;
-
-    @Autowired
-    private DebateRepository debateRepository;
+    public ResultadoService(
+            VotoDebateRepository votoDebateRepository,
+            ParticipacionDebateRepository participacionDebateRepository,
+            VotoPropuestaRepository votoPropuestaRepository,
+            ParticipacionRepository participacionRepository,
+            PropuestaRepository propuestaRepository,
+            DebateRepository debateRepository
+    ) {
+        this.votoDebateRepository = votoDebateRepository;
+        this.participacionDebateRepository = participacionDebateRepository;
+        this.votoPropuestaRepository = votoPropuestaRepository;
+        this.participacionRepository = participacionRepository;
+        this.propuestaRepository = propuestaRepository;
+        this.debateRepository = debateRepository;
+    }
 
     public ResultadoDTO obtenerResultadosPropuesta(Long idPropuesta) {
 
         Propuesta propuesta =
                 propuestaRepository.findById(idPropuesta)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Propuesta no encontrada"));
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Propuesta no encontrada."));
 
         return construirResultado(
                 idPropuesta,
                 TipoContenido.PROPUESTA,
                 propuesta.getTitulo(),
-                votoRepository.countByPropuesta_IdPropuestaAndVoto(
+                votoPropuestaRepository.countByPropuesta_IdPropuestaAndVoto(
                         idPropuesta,
                         TipoVoto.A_FAVOR),
-                votoRepository.countByPropuesta_IdPropuestaAndVoto(
+                votoPropuestaRepository.countByPropuesta_IdPropuestaAndVoto(
                         idPropuesta,
                         TipoVoto.EN_CONTRA)
         );
@@ -52,18 +69,17 @@ public class ResultadoService {
 
         Debate debate =
                 debateRepository.findById(idDebate)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Debate no encontrado"));
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND, "Debate no encontrado."));
 
         return construirResultado(
                 idDebate,
                 TipoContenido.DEBATE,
                 debate.getTitulo(),
-                votoRepository.countByDebate_idDebateAndVoto(
+                votoDebateRepository.countByDebate_IdDebateAndVoto(
                         idDebate,
                         TipoVoto.A_FAVOR),
-                votoRepository.countByDebate_idDebateAndVoto(
+                votoDebateRepository.countByDebate_IdDebateAndVoto(
                         idDebate,
                         TipoVoto.EN_CONTRA)
         );
@@ -106,32 +122,35 @@ public class ResultadoService {
                 List.of(favor, contra)
         );
     }
-    public List<ResultadoAuditorDTO> obtenerAuditorPropuesta(Long idPropuesta){
-
-        return votoRepository.findByPropuesta_idPropuesta(idPropuesta)
-                .stream()
-                .map(voto ->
-                        new ResultadoAuditorDTO(
-                                voto.getId_voto(),
-                                idPropuesta,
-                                TipoContenido.PROPUESTA,
-                                voto.getVoto(),
-                                voto.getFechaHoraVoto()
-                        ))
-                .toList();
+    public ResultadoDTO obtenerAuditorPropuesta(Long idPropuesta) {
+        return obtenerResultadosPropuesta(idPropuesta);
     }
-    public List<ResultadoAuditorDTO> obtenerAuditorDebate(Long idDebate){
 
-        return votoRepository.findByDebate_idDebate(idDebate)
-                .stream()
-                .map(voto ->
-                        new ResultadoAuditorDTO(
-                                voto.getId_voto(),
-                                idDebate,
-                                TipoContenido.DEBATE,
-                                voto.getVoto(),
-                                voto.getFechaHoraVoto()
-                        ))
-                .toList();
+    public ResultadoDTO obtenerAuditorDebate(Long idDebate) {
+        return obtenerResultadosDebate(idDebate);
+    }
+
+    public long obtenerParticipacionesPropuesta(Long idPropuesta) {
+        return participacionRepository.countByPropuesta_IdPropuesta(idPropuesta);
+    }
+
+    public ConsistenciaVotacionDTO obtenerConsistenciaPropuesta(Long idPropuesta) {
+        if (!propuestaRepository.existsById(idPropuesta)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Propuesta no encontrada.");
+        }
+        long participaciones = participacionRepository.countByPropuesta_IdPropuesta(idPropuesta);
+        long votos = votoPropuestaRepository.countByPropuesta_IdPropuestaAndVoto(idPropuesta, TipoVoto.A_FAVOR)
+                + votoPropuestaRepository.countByPropuesta_IdPropuestaAndVoto(idPropuesta, TipoVoto.EN_CONTRA);
+        return new ConsistenciaVotacionDTO(participaciones, votos, participaciones == votos);
+    }
+
+    public ConsistenciaVotacionDTO obtenerConsistenciaDebate(Long idDebate) {
+        if (!debateRepository.existsById(idDebate)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Debate no encontrado.");
+        }
+        long participaciones = participacionDebateRepository.countByDebate_IdDebate(idDebate);
+        long votos = votoDebateRepository.countByDebate_IdDebateAndVoto(idDebate, TipoVoto.A_FAVOR)
+                + votoDebateRepository.countByDebate_IdDebateAndVoto(idDebate, TipoVoto.EN_CONTRA);
+        return new ConsistenciaVotacionDTO(participaciones, votos, participaciones == votos);
     }
 }

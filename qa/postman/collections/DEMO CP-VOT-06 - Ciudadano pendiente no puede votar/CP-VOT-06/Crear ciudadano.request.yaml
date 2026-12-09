@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/ciudadanos/crear"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "nombre": "Ciudadano QA",
+      "dni": "{{qaDni}}",
+      "email": "{{qaEmail}}",
+      "password": "clave-qa-segura"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Crea un ciudadano', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 3000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/ciudadanos/traer"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Lista usuarios con HTTP 200', () => pm.response.to.have.status(200));
+      const ciudadano = pm.response.json().find((usuario) => usuario.email === pm.collectionVariables.get('qaEmail'));
+      pm.expect(ciudadano, 'el usuario recién creado debe aparecer en el listado').to.exist;
+      pm.collectionVariables.set('ciudadanoId', ciudadano.idUsuario);
+      pm.test('El ciudadano registrado queda PENDIENTE', () => pm.expect(ciudadano.estado).to.eql('PENDIENTE'));
+    language: text/javascript
+order: 4000

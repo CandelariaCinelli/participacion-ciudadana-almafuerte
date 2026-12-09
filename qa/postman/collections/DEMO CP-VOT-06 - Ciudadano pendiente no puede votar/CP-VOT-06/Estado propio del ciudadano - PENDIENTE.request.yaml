@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/ciudadanos/mia"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{ciudadanoToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('GET /ciudadanos/mia devuelve HTTP 200', () => pm.response.to.have.status(200));
+      pm.test('El ciudadano sigue PENDIENTE antes de la aprobación', () => pm.expect(pm.response.json().estadoVerificacion).to.eql('PENDIENTE'));
+    language: text/javascript
+order: 6000

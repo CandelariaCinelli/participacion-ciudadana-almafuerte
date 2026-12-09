@@ -1,8 +1,8 @@
 package com.almavota.controller;
 
+import com.almavota.dto.DatosCuentaDTO;
 import com.almavota.entity.Administrador;
 import com.almavota.service.AdministradorService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,8 +11,11 @@ import java.util.List;
 @RequestMapping("/administradores")
 public class AdministradorController {
 
-    @Autowired
-    private AdministradorService administradorService;
+    private final AdministradorService administradorService;
+
+    public AdministradorController(AdministradorService administradorService) {
+        this.administradorService = administradorService;
+    }
 
     @GetMapping("/traer")
     public List<Administrador> traerAdministradores(){
@@ -25,8 +28,8 @@ public class AdministradorController {
     }
 
     @PostMapping("/crear")
-    public String crearAdiministrador (@RequestBody Administrador administrador){
-        administradorService.crearAdministrador(administrador);
+    public String crearAdiministrador (@RequestBody DatosCuentaDTO datos){
+        administradorService.crearAdministrador(datos);
         return "Administrador creado con éxito";
     }
 
@@ -37,9 +40,8 @@ public class AdministradorController {
     }
 
     @PutMapping("/editar/{id}")
-    public String editarAdministrador (@PathVariable Long id, @RequestBody Administrador administrador){
-        administradorService.editarAdministrador(id, administrador);
+    public String editarAdministrador (@PathVariable Long id, @RequestBody DatosCuentaDTO datos){
+        administradorService.editarAdministrador(id, datos);
         return "Administrador modificado con éxito";
     }
-
 }

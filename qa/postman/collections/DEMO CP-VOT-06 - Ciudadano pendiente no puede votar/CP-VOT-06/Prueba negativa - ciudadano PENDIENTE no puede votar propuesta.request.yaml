@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/votos/propuesta"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "idPropuesta": {{propuestaId}},
+      "voto": "A_FAVOR"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{ciudadanoToken}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Un ciudadano no verificado recibe HTTP 403 al votar una propuesta', () => pm.response.to.have.status(403));
+    language: text/javascript
+order: 11000

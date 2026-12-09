@@ -1,6 +1,8 @@
 package com.almavota.entity;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.almavota.enums.TipoContenido;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -28,4 +30,16 @@ public class Comentario {
     private Long id_comentario;
     private String contenido;
     private Date fecha;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo_contenido")
+    private TipoContenido tipoContenido;
+
+    @Column(name = "id_contenido")
+    private Long idContenido;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_ciudadano")
+    @JsonIgnore
+    private Ciudadano ciudadano;
 }

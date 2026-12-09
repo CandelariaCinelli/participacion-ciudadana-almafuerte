@@ -1,0 +1,22 @@
+{
+  "name": "almavota",
+  "version": "1.0.0",
+  "description": "Plataforma de participación ciudadana para consultar propuestas, debatir y registrar votos privados.",
+  "main": "index.js",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test e2e/tests/accesibilidad.spec.ts",
+    "test:api": "newman run \"qa/Almavota-Sprint4.postman_collection (1).json\"",
+    "test:e2e-real": "playwright test -c e2e-real/playwright.config.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.5",
+    "newman": "^6.2.3"
+  }
+}

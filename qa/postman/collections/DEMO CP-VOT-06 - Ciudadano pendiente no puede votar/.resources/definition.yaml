@@ -1,0 +1,23 @@
+$kind: collection
+description: 13 solicitudes aisladas para demostrar CP-VOT-06 en base PostgreSQL QA descartable. NO ejecutar contra almavota_v2. Genera ciudadano/propuesta/debate de QA; no elimina datos. No incluye secretos.
+variables:
+  ciudadanoId: ""
+  propuestaId: ""
+  debateId: ""
+  votoId: ""
+  ciudadanoToken: ""
+  qaEmail: ""
+  qaDni: ""
+  qaPropuestaTitulo: ""
+  qaRegEmail: ""
+  qaRegDni: ""
+  registroToken: ""
+  propuestaDescartableId: ""
+  comentarioId: ""
+  adminToken: ""
+auth:
+  - id: 166b384c-fc16-44aa-b004-1b5ea85d3a5c
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{adminToken}}"

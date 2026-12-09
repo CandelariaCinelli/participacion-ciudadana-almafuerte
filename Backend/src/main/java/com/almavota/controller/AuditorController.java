@@ -1,8 +1,8 @@
 package com.almavota.controller;
 
+import com.almavota.dto.DatosCuentaDTO;
 import com.almavota.entity.Auditor;
 import com.almavota.service.AuditorService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,8 +11,11 @@ import java.util.List;
 @RequestMapping("/auditores")
 public class AuditorController {
 
-    @Autowired
-    private AuditorService auditorService;
+    private final AuditorService auditorService;
+
+    public AuditorController(AuditorService auditorService) {
+        this.auditorService = auditorService;
+    }
 
     @GetMapping("/traer")
     public List<Auditor> traerAuditores(){
@@ -25,8 +28,8 @@ public class AuditorController {
     }
 
     @PostMapping("/crear")
-    public String crearAuditor(@RequestBody Auditor auditor){
-        auditorService.crearAuditor(auditor);
+    public String crearAuditor(@RequestBody DatosCuentaDTO datos){
+        auditorService.crearAuditor(datos);
         return "Auditor creado con éxito";
     }
 
@@ -37,8 +40,8 @@ public class AuditorController {
     }
 
     @PutMapping("/editar/{id}")
-    public String editarAuditor(@PathVariable Long id, @RequestBody Auditor auditor){
-        auditorService.editarAuditor(id, auditor);
+    public String editarAuditor(@PathVariable Long id, @RequestBody DatosCuentaDTO datos){
+        auditorService.editarAuditor(id, datos);
         return "Auditor editado con éxito";
     }
 }

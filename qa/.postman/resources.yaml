@@ -1,0 +1,15 @@
+# Use this workspace to collaborate
+workspace:
+  id: e4edbf45-734e-4210-81e0-c2ce7d1098ad
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/DEMO CP-VOT-06 - Ciudadano pendiente no puede votar: 7f210644-df61-478d-928d-35186964d3ad
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

@@ -1,0 +1,99 @@
+# Sistema completo de demostración: PostgreSQL, backend Spring Boot y tres portales web.
+# Uso: copiar .env.example a .env, definir los secretos y ejecutar: docker compose up -d --build
+name: almavota
+
+x-frontend-build: &frontend-build
+  context: ./Frontend
+  dockerfile: Dockerfile.web
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-almavota_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-almavota}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # Sin puertos publicados: solo accesible desde la red interna de Compose.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-almavota_demo}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-almavota}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      ALMAVOTA_JWT_SECRET: ${ALMAVOTA_JWT_SECRET:?Defina ALMAVOTA_JWT_SECRET en .env}
+      ALMAVOTA_ADMIN_EMAIL: ${ALMAVOTA_ADMIN_EMAIL:-}
+      ALMAVOTA_ADMIN_PASSWORD: ${ALMAVOTA_ADMIN_PASSWORD:-}
+      ALMAVOTA_AUDITOR_EMAIL: ${ALMAVOTA_AUDITOR_EMAIL:-}
+      ALMAVOTA_AUDITOR_PASSWORD: ${ALMAVOTA_AUDITOR_PASSWORD:-}
+      ALMAVOTA_CORS_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:5175
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend-data:/data
+    restart: unless-stopped
+
+  frontend-admin:
+    build:
+      <<: *frontend-build
+      args:
+        APP: FrontAdmin
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_FRONTEND_ADMIN_URL: http://localhost:${ADMIN_PORT:-5173}
+        VITE_FRONTEND_CIUDADANO_URL: http://localhost:${CIUDADANO_PORT:-5174}
+        VITE_FRONTEND_AUDITOR_URL: http://localhost:${AUDITOR_PORT:-5175}
+    ports:
+      - "${ADMIN_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend-ciudadano:
+    build:
+      <<: *frontend-build
+      args:
+        APP: FrontCiud
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_FRONTEND_ADMIN_URL: http://localhost:${ADMIN_PORT:-5173}
+        VITE_FRONTEND_CIUDADANO_URL: http://localhost:${CIUDADANO_PORT:-5174}
+        VITE_FRONTEND_AUDITOR_URL: http://localhost:${AUDITOR_PORT:-5175}
+    ports:
+      - "${CIUDADANO_PORT:-5174}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend-auditor:
+    build:
+      <<: *frontend-build
+      args:
+        APP: FrontAuditor
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+        VITE_FRONTEND_ADMIN_URL: http://localhost:${ADMIN_PORT:-5173}
+        VITE_FRONTEND_CIUDADANO_URL: http://localhost:${CIUDADANO_PORT:-5174}
+        VITE_FRONTEND_AUDITOR_URL: http://localhost:${AUDITOR_PORT:-5175}
+    ports:
+      - "${AUDITOR_PORT:-5175}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  backend-data:

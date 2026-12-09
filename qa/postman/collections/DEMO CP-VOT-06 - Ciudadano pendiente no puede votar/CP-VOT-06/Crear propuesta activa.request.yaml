@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/propuestas/crear"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "titulo": "{{qaPropuestaTitulo}}",
+      "descripcion": "Propuesta creada durante las pruebas de caja negra.",
+      "estado": "EN_PROGRESO",
+      "categoria": "GENERAL",
+      "imagenes": []
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Crea una propuesta', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 7000

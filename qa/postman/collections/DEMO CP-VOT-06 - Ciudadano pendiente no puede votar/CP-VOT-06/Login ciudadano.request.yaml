@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{qaEmail}}",
+      "password": "clave-qa-segura"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Ciudadano puede iniciar sesión', () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('ciudadanoToken', pm.response.json().token);
+    language: text/javascript
+order: 5000

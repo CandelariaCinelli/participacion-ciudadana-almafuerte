@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{adminEmail}}",
+      "password": "{{adminPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Administrador puede iniciar sesión', () => pm.response.to.have.status(200));
+      const respuesta = pm.response.json();
+      pm.expect(respuesta.token).to.be.a('string').and.not.empty;
+      pm.collectionVariables.set('adminToken', respuesta.token);
+    language: text/javascript
+order: 2000

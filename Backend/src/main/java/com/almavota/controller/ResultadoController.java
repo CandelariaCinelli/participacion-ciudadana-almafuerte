@@ -1,21 +1,31 @@
 package com.almavota.controller;
 
-import com.almavota.dto.ResultadoAuditorDTO;
 import com.almavota.dto.ResultadoDTO;
+import com.almavota.dto.ConsistenciaVotacionDTO;
+import com.almavota.dto.ResumenVerificacionesDTO;
 import com.almavota.service.ResultadoService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.almavota.service.CiudadanoService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/resultados")
 public class ResultadoController {
-    @Autowired
-    private ResultadoService resultadoService;
+    private final ResultadoService resultadoService;
+    private final CiudadanoService ciudadanoService;
+
+    public ResultadoController(ResultadoService resultadoService, CiudadanoService ciudadanoService) {
+        this.resultadoService = resultadoService;
+        this.ciudadanoService = ciudadanoService;
+    }
+
+    @GetMapping("/auditor/verificaciones")
+    public ResumenVerificacionesDTO resumenVerificaciones() {
+        return ciudadanoService.resumenVerificaciones();
+    }
 
     @GetMapping("/propuestas/{id}")
     public ResultadoDTO obtenerResultadosPropuesta(@PathVariable Long id){
@@ -32,13 +42,23 @@ public class ResultadoController {
     }
 
     @GetMapping("/auditor/propuestas/{id}")
-    public List<ResultadoAuditorDTO> obtenerAuditorPropuesta(@PathVariable Long id){
+    public ResultadoDTO obtenerAuditorPropuesta(@PathVariable Long id){
         return resultadoService
                 .obtenerAuditorPropuesta(id);
     }
 
+    @GetMapping("/auditor/propuestas/{id}/consistencia")
+    public ConsistenciaVotacionDTO consistenciaPropuesta(@PathVariable Long id) {
+        return resultadoService.obtenerConsistenciaPropuesta(id);
+    }
+
+    @GetMapping("/auditor/debates/{id}/consistencia")
+    public ConsistenciaVotacionDTO consistenciaDebate(@PathVariable Long id) {
+        return resultadoService.obtenerConsistenciaDebate(id);
+    }
+
     @GetMapping("/auditor/debates/{id}")
-    public List<ResultadoAuditorDTO> obtenerAuditorDebate(@PathVariable Long id){
+    public ResultadoDTO obtenerAuditorDebate(@PathVariable Long id){
         return resultadoService
                 .obtenerAuditorDebate(id);
     }

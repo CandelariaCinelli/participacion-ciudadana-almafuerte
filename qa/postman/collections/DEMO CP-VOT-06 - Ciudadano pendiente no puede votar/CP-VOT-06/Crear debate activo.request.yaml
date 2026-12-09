@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/debates/crear"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "titulo": "{{qaPropuestaTitulo}} (debate)",
+      "descripcion": "Debate creado durante las pruebas de caja negra.",
+      "estado": "EN_PROGRESO",
+      "imagenes": []
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Crea un debate', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 9000

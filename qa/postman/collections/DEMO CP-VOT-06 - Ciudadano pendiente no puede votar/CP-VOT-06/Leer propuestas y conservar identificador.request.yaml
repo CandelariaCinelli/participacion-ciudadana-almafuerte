@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/propuestas/traer"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Lista propuestas con HTTP 200', () => pm.response.to.have.status(200));
+      const propuesta = pm.response.json().find((item) => item.titulo === pm.collectionVariables.get('qaPropuestaTitulo'));
+      pm.expect(propuesta, 'la propuesta creada debe aparecer en el listado').to.exist;
+      pm.collectionVariables.set('propuestaId', propuesta.id_propuesta);
+    language: text/javascript
+order: 8000

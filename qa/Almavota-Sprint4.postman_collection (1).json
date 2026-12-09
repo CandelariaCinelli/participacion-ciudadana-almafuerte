@@ -1,0 +1,577 @@
+{
+  "info": {
+    "_postman_id": "c2d6a0c7-8477-4cec-bbf4-70fbc1a6fd56",
+    "name": "AlmaVota - QA Sprint 4",
+    "description": "Pruebas de caja negra de autenticación, CRUD administrativo de ciudadanos y propuestas, y reglas de voto. Crea datos QA únicos que quedan persistidos: los votos son inmutables y las entidades asociadas no se eliminan. Ejecutar únicamente contra una base PostgreSQL descartable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "ciudadanoId", "value": "" },
+    { "key": "propuestaId", "value": "" },
+    { "key": "debateId", "value": "" },
+    { "key": "votoId", "value": "" },
+    { "key": "ciudadanoToken", "value": "" },
+    { "key": "qaEmail", "value": "" },
+    { "key": "qaDni", "value": "" },
+    { "key": "qaPropuestaTitulo", "value": "" },
+    { "key": "qaRegEmail", "value": "" },
+    { "key": "qaRegDni", "value": "" },
+    { "key": "registroToken", "value": "" },
+    { "key": "propuestaDescartableId", "value": "" },
+    { "key": "comentarioId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Preparar y autenticar",
+      "item": [
+        {
+          "name": "Preparar datos de ejecución",
+          "event": [{
+            "listen": "prerequest",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const marca = Date.now().toString();",
+                "pm.collectionVariables.set('qaEmail', `qa-${marca}@example.test`);",
+                "pm.collectionVariables.set('qaDni', marca.slice(-8));",
+                "pm.collectionVariables.set('qaPropuestaTitulo', `Propuesta QA ${marca}`);"
+              ]
+            }
+          }, {
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.test('API pública disponible', () => pm.expect(pm.response.code).to.be.oneOf([200, 401]));"]
+            }
+          }],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/propuestas/traer",
+            "description": "Inicializa valores únicos para evitar colisiones entre ejecuciones."
+          }
+        },
+        {
+          "name": "Login administrador",
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "pm.test('Administrador puede iniciar sesión', () => pm.response.to.have.status(200));",
+                "const respuesta = pm.response.json();",
+                "pm.expect(respuesta.token).to.be.a('string').and.not.empty;",
+                "pm.collectionVariables.set('adminToken', respuesta.token);"
+              ]
+            }
+          }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CRUD de ciudadanos",
+      "item": [
+        {
+          "name": "Crear ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Crea un ciudadano', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Ciudadano QA\",\n  \"dni\": \"{{qaDni}}\",\n  \"email\": \"{{qaEmail}}\",\n  \"password\": \"clave-qa-segura\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ciudadanos/crear"
+          }
+        },
+        {
+          "name": "Leer ciudadanos y conservar identificador",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista usuarios con HTTP 200', () => pm.response.to.have.status(200));", "const ciudadano = pm.response.json().find((usuario) => usuario.email === pm.collectionVariables.get('qaEmail'));", "pm.expect(ciudadano, 'el usuario recién creado debe aparecer en el listado').to.exist;", "pm.collectionVariables.set('ciudadanoId', ciudadano.idUsuario);", "pm.test('El ciudadano registrado queda PENDIENTE', () => pm.expect(ciudadano.estado).to.eql('PENDIENTE'));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer" }
+        },
+        {
+          "name": "Actualizar ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Actualiza el perfil del usuario', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Ciudadano QA actualizado\",\n  \"email\": \"{{qaEmail}}\",\n  \"password\": \"\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ciudadanos/editar/{{ciudadanoId}}"
+          }
+        },
+        {
+          "name": "Login ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Ciudadano puede iniciar sesión', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('ciudadanoToken', pm.response.json().token);"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{qaEmail}}\",\n  \"password\": \"clave-qa-segura\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Estado propio del ciudadano - PENDIENTE",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('GET /ciudadanos/mia devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('El ciudadano sigue PENDIENTE antes de la aprobación', () => pm.expect(pm.response.json().estadoVerificacion).to.eql('PENDIENTE'));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/ciudadanos/mia"
+          }
+        },
+        {
+          "name": "Prueba negativa - acceso administrativo desde ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano no puede listar usuarios administrativos', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/ciudadanos/traer"
+          }
+        },
+        {
+          "name": "Preparación CRUD de ciudadanos completada",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer/{{ciudadanoId}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El usuario creado y editado sigue disponible', () => pm.response.to.have.status(200));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "CRUD de propuestas y reglas de voto",
+      "item": [
+        {
+          "name": "Crear propuesta activa",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Crea una propuesta', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"{{qaPropuestaTitulo}}\",\n  \"descripcion\": \"Propuesta creada durante las pruebas de caja negra.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"categoria\": \"GENERAL\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/propuestas/crear"
+          }
+        },
+        {
+          "name": "Leer propuestas y conservar identificador",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista propuestas con HTTP 200', () => pm.response.to.have.status(200));", "const propuesta = pm.response.json().find((item) => item.titulo === pm.collectionVariables.get('qaPropuestaTitulo'));", "pm.expect(propuesta, 'la propuesta creada debe aparecer en el listado').to.exist;", "pm.collectionVariables.set('propuestaId', propuesta.id_propuesta);"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/propuestas/traer" }
+        },
+        {
+          "name": "Actualizar propuesta",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Actualiza título y estado de la propuesta', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"{{qaPropuestaTitulo}} actualizada\",\n  \"descripcion\": \"Descripción actualizada por Newman.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"categoria\": \"SALUD\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/propuestas/editar/{{propuestaId}}"
+          }
+        },
+        {
+          "name": "Crear debate activo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Crea un debate', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"{{qaPropuestaTitulo}} (debate)\",\n  \"descripcion\": \"Debate creado durante las pruebas de caja negra.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/debates/crear"
+          }
+        },
+        {
+          "name": "Leer debates y conservar identificador",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista debates con HTTP 200', () => pm.response.to.have.status(200));", "const titulo = pm.collectionVariables.get('qaPropuestaTitulo') + ' (debate)';", "const debate = pm.response.json().find((item) => item.titulo === titulo);", "pm.expect(debate, 'el debate creado debe aparecer en el listado').to.exist;", "pm.collectionVariables.set('debateId', debate.idDebate);"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/debates/traer" }
+        },
+        {
+          "name": "Prueba negativa - ciudadano PENDIENTE no puede votar propuesta",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano no verificado recibe HTTP 403 al votar una propuesta', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idPropuesta\": {{propuestaId}},\n  \"voto\": \"A_FAVOR\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/propuesta"
+          }
+        },
+        {
+          "name": "Prueba negativa - ciudadano PENDIENTE no puede votar debate",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano no verificado recibe HTTP 403 al votar un debate', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idDebate\": {{debateId}},\n  \"voto\": \"EN_CONTRA\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/debate"
+          }
+        },
+        {
+          "name": "Administrador aprueba al ciudadano (VERIFICADO)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La resolución administrativa devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('El ciudadano queda VERIFICADO', () => { const cuerpo = pm.response.json(); pm.expect(cuerpo.idUsuario).to.eql(Number(pm.collectionVariables.get('ciudadanoId'))); pm.expect(cuerpo.estado).to.eql('VERIFICADO'); });"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"estado\": \"VERIFICADO\",\n  \"motivo\": \"Aprobación QA automatizada\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/ciudadanos/verificaciones/{{ciudadanoId}}/resolver"
+          }
+        },
+        {
+          "name": "BUG-NEW-02 Consultar un ciudadano VERIFICADO por id (200, DTO sin datos sensibles)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('GET /ciudadanos/traer/{id} de un ciudadano VERIFICADO devuelve HTTP 200 (no 500)', () => pm.response.to.have.status(200));", "pm.test('La respuesta usa el DTO sin password, rol ni relaciones internas', () => { const c = pm.response.json(); pm.expect(c.idUsuario).to.eql(Number(pm.collectionVariables.get('ciudadanoId'))); pm.expect(c.estado).to.eql('VERIFICADO'); pm.expect(c.resueltoPor).to.be.a('string'); ['password', 'rol', 'administradorResolucion', 'hibernateLazyInitializer'].forEach((k) => pm.expect(c).to.not.have.property(k)); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer/{{ciudadanoId}}" }
+        },
+        {
+          "name": "BUG-NEW-02 Consultar un ciudadano inexistente (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('GET /ciudadanos/traer/{id} inexistente devuelve HTTP 404', () => pm.response.to.have.status(404));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer/999999999" }
+        },
+        {
+          "name": "Ciudadano autentica nuevamente tras la aprobación",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Ciudadano verificado puede iniciar sesión', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('ciudadanoToken', pm.response.json().token);"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{qaEmail}}\",\n  \"password\": \"clave-qa-segura\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Estado propio del ciudadano - VERIFICADO",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('GET /ciudadanos/mia devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('El ciudadano figura VERIFICADO', () => pm.expect(pm.response.json().estadoVerificacion).to.eql('VERIFICADO'));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/ciudadanos/mia"
+          }
+        },
+        {
+          "name": "Votar a favor como ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript",           "exec": ["pm.test('La participación se registra', () => pm.response.to.have.status(200));", "pm.test('La respuesta solo confirma la participación', () => { const cuerpo = pm.response.json(); pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty; pm.expect(cuerpo).to.not.have.any.keys('idVoto', 'voto', 'comprobante'); });"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idPropuesta\": {{propuestaId}},\n  \"voto\": \"A_FAVOR\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/propuesta"
+          }
+        },
+        {
+          "name": "Votar en contra en el debate como ciudadano",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La participación en el debate se registra', () => pm.response.to.have.status(200));", "pm.test('La respuesta solo confirma la participación', () => { const cuerpo = pm.response.json(); pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty; pm.expect(cuerpo).to.not.have.any.keys('idVoto', 'voto', 'comprobante'); });"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idDebate\": {{debateId}},\n  \"voto\": \"EN_CONTRA\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/debate"
+          }
+        },
+        {
+          "name": "Mis votaciones - consultar participaciones sin la opción elegida",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La consulta devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('Lista la propuesta y el debate votados, sin revelar la opción', () => { const lista = pm.response.json(); pm.expect(lista).to.be.an('array').with.lengthOf(2); lista.forEach((p) => { pm.expect(p).to.have.all.keys('tipoContenido', 'idContenido', 'titulo', 'categoria', 'fechaParticipacion', 'estado'); pm.expect(p).to.not.have.any.keys('voto', 'idVoto', 'comprobante'); }); pm.expect(lista.filter((p) => p.tipoContenido === 'PROPUESTA' && p.idContenido === Number(pm.collectionVariables.get('propuestaId')))).to.have.lengthOf(1); pm.expect(lista.filter((p) => p.tipoContenido === 'DEBATE' && p.idContenido === Number(pm.collectionVariables.get('debateId')))).to.have.lengthOf(1); });"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/participaciones/mias"
+          }
+        },
+        {
+          "name": "Prueba negativa - voto duplicado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El segundo voto devuelve conflicto HTTP 409', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idPropuesta\": {{propuestaId}},\n  \"voto\": \"EN_CONTRA\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/propuesta"
+          }
+        },
+        {
+          "name": "Prueba negativa - voto duplicado en debate",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El segundo voto en el debate devuelve conflicto HTTP 409', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idDebate\": {{debateId}},\n  \"voto\": \"A_FAVOR\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/debate"
+          }
+        },
+        {
+          "name": "Mis votaciones tras los intentos duplicados - sin participaciones repetidas",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La consulta devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('Siguen existiendo exactamente una participación de propuesta y una de debate', () => { const lista = pm.response.json(); pm.expect(lista).to.have.lengthOf(2); pm.expect(lista.filter((p) => p.tipoContenido === 'PROPUESTA' && p.idContenido === Number(pm.collectionVariables.get('propuestaId')))).to.have.lengthOf(1); pm.expect(lista.filter((p) => p.tipoContenido === 'DEBATE' && p.idContenido === Number(pm.collectionVariables.get('debateId')))).to.have.lengthOf(1); lista.forEach((p) => pm.expect(p).to.not.have.any.keys('voto', 'idVoto', 'comprobante')); });"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/participaciones/mias"
+          }
+        },
+        {
+          "name": "Historial del debate - publicación inicial",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El historial del debate devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('Registra la creación del debate', () => { const lista = pm.response.json(); pm.expect(lista).to.be.an('array').that.is.not.empty; });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/debates/{{debateId}}/historial" }
+        },
+        {
+          "name": "Prueba negativa - editar debate con votos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un debate con votos no admite cambiar su contenido (409)', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"Título modificado con votos\",\n  \"descripcion\": \"No debería guardarse.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/debates/editar/{{debateId}}"
+          }
+        },
+        {
+          "name": "Prueba negativa - eliminar debate con votos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un debate con votos no puede eliminarse (409)', () => pm.response.to.have.status(409));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/debates/eliminar/{{debateId}}" }
+        },
+        {
+          "name": "El debate con votos sigue existiendo sin cambios",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El debate sigue disponible (HTTP 200)', () => pm.response.to.have.status(200));", "pm.test('El contenido del debate no cambió', () => { const debate = pm.response.json(); pm.expect(debate.idDebate).to.eql(Number(pm.collectionVariables.get('debateId'))); pm.expect(debate.titulo).to.eql(pm.collectionVariables.get('qaPropuestaTitulo') + ' (debate)'); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/debates/traer/{{debateId}}" }
+        },
+        {
+          "name": "Mis votaciones tras rechazar editar y eliminar el debate",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La consulta devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('Los votos del debate y de la propuesta persisten', () => { const lista = pm.response.json(); pm.expect(lista).to.have.lengthOf(2); pm.expect(lista.some((p) => p.tipoContenido === 'DEBATE' && p.idContenido === Number(pm.collectionVariables.get('debateId')))).to.be.true; });"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/participaciones/mias"
+          }
+        },
+        {
+          "name": "Prueba negativa - sin sesión",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sin token el voto devuelve HTTP 401', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"idPropuesta\": {{propuestaId}},\n  \"voto\": \"A_FAVOR\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/votos/propuesta"
+          }
+        },
+        {
+          "name": "Los votos no tienen ruta de eliminación - administrador recibe 404",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('DELETE /votos/eliminar/{id} no existe en el contrato actual (404); no se elimina ningún voto', () => pm.response.to.have.status(404));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/votos/eliminar/1" }
+        },
+        {
+          "name": "Los votos no tienen ruta de eliminación - ciudadano recibe 403",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano no puede operar sobre /votos/eliminar (403)', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/votos/eliminar/1"
+          }
+        },
+        {
+          "name": "Los votos siguen registrados tras los intentos de eliminación",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La consulta devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('Las dos participaciones siguen registradas', () => pm.expect(pm.response.json()).to.have.lengthOf(2));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/participaciones/mias"
+          }
+        },
+        {
+          "name": "Prueba negativa - credenciales inválidas",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Credenciales inválidas devuelven HTTP 401', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{qaEmail}}\",\n  \"password\": \"contraseña-incorrecta\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registro público, comentarios y borrados",
+      "item": [
+        {
+          "name": "HU-01 Registro público crea una cuenta ciudadana",
+          "event": [{
+            "listen": "prerequest",
+            "script": { "type": "text/javascript", "exec": ["const marca = Date.now().toString();", "pm.collectionVariables.set('qaRegEmail', `reg-${marca}@example.test`);", "pm.collectionVariables.set('qaRegDni', marca.slice(-7) + '9');"] }
+          }, {
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": ["pm.test('POST /auth/registro devuelve HTTP 200 con token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string').and.not.empty; });", "pm.collectionVariables.set('registroToken', pm.response.json().token);"] }
+          }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Registro QA\",\n  \"dni\": \"{{qaRegDni}}\",\n  \"email\": \"{{qaRegEmail}}\",\n  \"password\": \"clave-qa-segura\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/registro"
+          }
+        },
+        {
+          "name": "HU-01 La cuenta registrada públicamente queda PENDIENTE",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('GET /ciudadanos/mia devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('El registro público no otorga verificación automática', () => pm.expect(pm.response.json().estadoVerificacion).to.eql('PENDIENTE'));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{registroToken}}", "type": "string" }] },
+            "method": "GET",
+            "url": "{{baseUrl}}/ciudadanos/mia"
+          }
+        },
+        {
+          "name": "HU-01 Prueba negativa - correo ya registrado",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Registrar un correo existente devuelve HTTP 409', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Registro QA\",\n  \"dni\": \"{{qaRegDni}}\",\n  \"email\": \"{{qaRegEmail}}\",\n  \"password\": \"clave-qa-segura\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/registro"
+          }
+        },
+        {
+          "name": "HU-01 Prueba negativa - registro sin datos obligatorios",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un registro con campos vacíos devuelve HTTP 400', () => pm.response.to.have.status(400));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"\",\n  \"dni\": \"\",\n  \"email\": \"\",\n  \"password\": \"\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/auth/registro"
+          }
+        },
+        {
+          "name": "Propuesta con votos - editar devuelve 409",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Editar una propuesta con votos devuelve HTTP 409', () => pm.response.to.have.status(409));"] } }],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"{{qaPropuestaTitulo}} modificada con votos\",\n  \"descripcion\": \"No debe aplicarse.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"categoria\": \"SALUD\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/propuestas/editar/{{propuestaId}}"
+          }
+        },
+        {
+          "name": "Propuesta con votos - eliminar devuelve 409",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Eliminar una propuesta con votos devuelve HTTP 409', () => pm.response.to.have.status(409));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/propuestas/eliminar/{{propuestaId}}" }
+        },
+        {
+          "name": "Propuesta con votos - sigue existiendo",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La propuesta sigue disponible (HTTP 200)', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/propuestas/traer/{{propuestaId}}" }
+        },
+        {
+          "name": "BUG-QA-04 Un ciudadano no puede eliminar propuestas (403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano autenticado recibe HTTP 403 (no 401) al eliminar una propuesta', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/propuestas/eliminar/{{propuestaId}}"
+          }
+        },
+        {
+          "name": "BUG-QA-05 Un ciudadano no puede eliminar ciudadanos (403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Un ciudadano autenticado recibe HTTP 403 (no 401) al eliminar un ciudadano', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/ciudadanos/eliminar/{{ciudadanoId}}"
+          }
+        },
+        {
+          "name": "BUG-NEW-01 El administrador no puede eliminar un ciudadano con participaciones (409)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Eliminar un ciudadano con participaciones devuelve HTTP 409 (no 500)', () => pm.response.to.have.status(409));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/ciudadanos/eliminar/{{ciudadanoId}}" }
+        },
+        {
+          "name": "BUG-NEW-01 El ciudadano con participaciones sigue existiendo (listado)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El listado administrativo sigue incluyendo al ciudadano', () => { pm.response.to.have.status(200); const id = Number(pm.collectionVariables.get('ciudadanoId')); pm.expect(pm.response.json().some((c) => c.idUsuario === id)).to.eql(true); });"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer" }
+        },
+        {
+          "name": "Sin sesión no se puede eliminar una propuesta (401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sin token eliminar una propuesta devuelve HTTP 401', () => pm.response.to.have.status(401));"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "DELETE", "url": "{{baseUrl}}/propuestas/eliminar/{{propuestaId}}" }
+        },
+        {
+          "name": "Crear propuesta descartable sin votos",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Crea la propuesta descartable', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"titulo\": \"{{qaPropuestaTitulo}} descartable\",\n  \"descripcion\": \"Se elimina durante la misma ejecución.\",\n  \"estado\": \"EN_PROGRESO\",\n  \"categoria\": \"GENERAL\",\n  \"imagenes\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/propuestas/crear"
+          }
+        },
+        {
+          "name": "Leer la propuesta descartable y conservar su identificador",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Lista propuestas con HTTP 200', () => pm.response.to.have.status(200));", "const propuesta = pm.response.json().find((item) => item.titulo === pm.collectionVariables.get('qaPropuestaTitulo') + ' descartable');", "pm.expect(propuesta, 'la propuesta descartable debe aparecer').to.exist;", "pm.collectionVariables.set('propuestaDescartableId', propuesta.id_propuesta);"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/propuestas/traer" }
+        },
+        {
+          "name": "El administrador elimina una propuesta sin votos (200)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('DELETE de propuesta sin votos devuelve HTTP 200', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/propuestas/eliminar/{{propuestaDescartableId}}" }
+        },
+        {
+          "name": "La propuesta eliminada ya no existe (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La propuesta eliminada devuelve HTTP 404', () => pm.response.to.have.status(404));"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/propuestas/traer/{{propuestaDescartableId}}" }
+        },
+        {
+          "name": "HU-09 Prueba negativa - comentar sin sesión (401)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sin token comentar devuelve HTTP 401', () => pm.response.to.have.status(401));"] } }],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contenido\": \"Comentario QA sin sesión\",\n  \"tipoContenido\": \"PROPUESTA\",\n  \"idContenido\": {{propuestaId}}\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/comentarios/contenido"
+          }
+        },
+        {
+          "name": "HU-09 Prueba negativa - el administrador no publica comentarios (403)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Publicar comentarios está reservado al ciudadano (HTTP 403)', () => pm.response.to.have.status(403));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contenido\": \"Comentario QA de administrador\",\n  \"tipoContenido\": \"PROPUESTA\",\n  \"idContenido\": {{propuestaId}}\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/comentarios/contenido"
+          }
+        },
+        {
+          "name": "HU-09 El ciudadano publica un comentario",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El ciudadano publica el comentario (HTTP 200)', () => pm.response.to.have.status(200));"] } }],
+          "request": {
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{ciudadanoToken}}", "type": "string" }] },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"contenido\": \"Comentario QA {{qaPropuestaTitulo}}\",\n  \"tipoContenido\": \"PROPUESTA\",\n  \"idContenido\": {{propuestaId}}\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/comentarios/contenido"
+          }
+        },
+        {
+          "name": "HU-09 Un visitante lee el comentario con autor y fecha",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La lectura pública no requiere token (HTTP 200)', () => pm.response.to.have.status(200));", "const comentario = pm.response.json().find((item) => item.contenido === 'Comentario QA ' + pm.collectionVariables.get('qaPropuestaTitulo'));", "pm.test('El comentario publicado es visible con autor y fecha', () => { pm.expect(comentario, 'el comentario debe aparecer').to.exist; pm.expect(comentario.nombreAutor).to.be.a('string').and.not.empty; pm.expect(comentario.fecha).to.exist; });", "pm.collectionVariables.set('comentarioId', comentario.idComentario);"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/comentarios/contenido?tipo=PROPUESTA&id={{propuestaId}}" }
+        },
+        {
+          "name": "HU-11 El administrador elimina el comentario (moderación)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El administrador elimina el comentario (HTTP 200)', () => pm.response.to.have.status(200));"] } }],
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/comentarios/eliminar/{{comentarioId}}" }
+        },
+        {
+          "name": "HU-11 El comentario eliminado deja de ser visible",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('La lectura pública devuelve HTTP 200', () => pm.response.to.have.status(200));", "pm.test('El comentario moderado ya no aparece', () => pm.expect(pm.response.json().some((item) => item.idComentario === Number(pm.collectionVariables.get('comentarioId')))).to.be.false);"] } }],
+          "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/comentarios/contenido?tipo=PROPUESTA&id={{propuestaId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Prueba negativa - sin sesión administrativa",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('El endpoint administrativo requiere autenticación', () => pm.response.to.have.status(401));"] } }],
+      "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/ciudadanos/traer" }
+    }
+  ]
+}
